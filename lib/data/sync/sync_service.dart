@@ -49,7 +49,11 @@ class SyncService extends ChangeNotifier {
   int _conflictCount = 0;
   Completer<void>? _running;
   bool _enabled = false;
+  bool _closed = false;
   int dataRevision = 0;
+
+  Future<void>? _followUp;
+  bool _followUpFull = false;
 
   SyncPhase get phase => _phase;
   bool get isSyncing => _phase == SyncPhase.syncing;
@@ -60,6 +64,7 @@ class SyncService extends ChangeNotifier {
   int get conflictCount => _conflictCount;
 
   Future<void> enable() async {
+    if (_closed) return;
     _enabled = true;
     _lastSyncAt = asDateTimeOrNull(await local.settings.get(_lastSyncKey));
     await refreshCounts();
@@ -68,6 +73,8 @@ class SyncService extends ChangeNotifier {
 
   Future<void> disable() async {
     _enabled = false;
+    _debounce?.cancel();
+    await waitForIdle();
     _lastSyncAt = null;
     _lastError = null;
     await local.settings.remove(_lastPullKey);
@@ -79,12 +86,12 @@ class SyncService extends ChangeNotifier {
     _pendingCount = await local.queue.count();
     _failedCount = await local.queue.failedCount();
     _conflictCount = await local.conflicts.count();
-    notifyListeners();
+    if (!_closed) notifyListeners();
   }
 
   Future<void> waitForIdle() async {
-    while (_running != null) {
-      await _running!.future;
+    while (_running != null || _followUp != null) {
+      await (_followUp ?? _running!.future);
     }
   }
 
@@ -109,39 +116,56 @@ class SyncService extends ChangeNotifier {
   }
 
   void scheduleSync({Duration delay = const Duration(milliseconds: 800)}) {
+    if (_closed) return;
     _debounce?.cancel();
     _debounce = Timer(delay, () => unawaited(syncNow()));
   }
 
-  Future<void> syncNow({bool fullPull = false}) async {
-    if (!_enabled) return;
-    if (_running != null) return _running!.future;
-    if (!connectivity.isOnline) {
-      final online = await connectivity.probe();
-      if (!online) return;
+  Future<void> syncNow({bool fullPull = false}) {
+    if (!_enabled || _closed) return Future.value();
+    final running = _running;
+    if (running != null) {
+      _followUpFull = _followUpFull || fullPull;
+      return _followUp ??= running.future.then((_) {
+        final full = _followUpFull;
+        _followUp = null;
+        _followUpFull = false;
+        return syncNow(fullPull: full);
+      });
     }
+    return _runSync(fullPull);
+  }
+
+  Future<void> _runSync(bool fullPull) async {
     final completer = Completer<void>();
     _running = completer;
-    _phase = SyncPhase.syncing;
-    _lastError = null;
-    notifyListeners();
-    var needFullPull = fullPull;
     try {
-      needFullPull = await _pushAll() || needFullPull;
-      await _pull(full: needFullPull);
-      _lastSyncAt = DateTime.now();
-      await local.settings.set(_lastSyncKey, _lastSyncAt!.toUtc().toIso8601String());
-      _phase = SyncPhase.idle;
-    } on ApiException catch (e) {
-      _lastError = e.message;
-      _phase = SyncPhase.error;
-    } catch (e) {
-      _lastError = 'Sync failed: $e';
-      _phase = SyncPhase.error;
+      if (!connectivity.isOnline && !await connectivity.probe()) return;
+      if (!_enabled || _closed) return;
+      _phase = SyncPhase.syncing;
+      _lastError = null;
+      notifyListeners();
+      try {
+        final needFullPull = await _pushAll() || fullPull;
+        await _pull(full: needFullPull);
+        _lastSyncAt = DateTime.now();
+        await local.settings.set(_lastSyncKey, _lastSyncAt!.toUtc().toIso8601String());
+        _phase = SyncPhase.idle;
+      } on ApiException catch (e) {
+        _lastError = e.message;
+        _phase = SyncPhase.error;
+      } catch (e) {
+        _lastError = 'Sync failed: $e';
+        _phase = SyncPhase.error;
+      }
     } finally {
+      try {
+        await refreshCounts();
+      } catch (_) {
+        // DB may be closing
+      }
       _running = null;
       completer.complete();
-      await refreshCounts();
     }
   }
 
@@ -250,7 +274,11 @@ class SyncService extends ChangeNotifier {
           await local.itineraries.upsert(Itinerary.fromJson(json));
           final acts = json['activities'];
           if (acts is List) {
-            await local.activities.upsertAll(acts.map((a) => ItineraryActivity.fromJson(asMap(a))).toList());
+            for (final raw in acts) {
+              final a = ItineraryActivity.fromJson(asMap(raw));
+              if (await _hasPending(SyncEntity.activity, a.id)) continue;
+              await local.activities.upsert(a);
+            }
           }
         }
       case SyncEntity.activity:
@@ -269,18 +297,16 @@ class SyncService extends ChangeNotifier {
     dataRevision++;
   }
 
+  Future<bool> _hasPending(String entity, String id) => local.queue.hasAnyFor(entity, id);
+
   Future<void> _pull({required bool full}) async {
     final since = full ? null : await local.settings.get(_lastPullKey);
     final result = await api.pull(since: since);
-    final pendingTrips = await local.queue.entityIdsWithPendingOps(SyncEntity.trip);
-    final pendingItineraries = await local.queue.entityIdsWithPendingOps(SyncEntity.itinerary);
-    final pendingActivities = await local.queue.entityIdsWithPendingOps(SyncEntity.activity);
-    final pendingExpenses = await local.queue.entityIdsWithPendingOps(SyncEntity.expense);
 
     if (result.full) {
       final serverTripIds = result.trips.map((t) => t['id'].toString()).toSet();
       for (final t in await local.trips.all()) {
-        if (!serverTripIds.contains(t.id) && !pendingTrips.contains(t.id)) {
+        if (!serverTripIds.contains(t.id) && !await _hasPending(SyncEntity.trip, t.id)) {
           await local.trips.deleteCascade(t.id);
         }
       }
@@ -289,31 +315,39 @@ class SyncService extends ChangeNotifier {
       final serverActivityIds = result.activities.map((e) => e['id'].toString()).toSet();
       for (final t in await local.trips.all()) {
         for (final e in await local.expenses.forTrip(t.id)) {
-          if (!serverExpenseIds.contains(e.id) && !pendingExpenses.contains(e.id)) await local.expenses.delete(e.id);
+          if (!serverExpenseIds.contains(e.id) && !await _hasPending(SyncEntity.expense, e.id)) {
+            await local.expenses.delete(e.id);
+          }
         }
         for (final itId in await local.itineraries.idsForTrip(t.id)) {
-          if (!serverItineraryIds.contains(itId) && !pendingItineraries.contains(itId)) {
+          if (!serverItineraryIds.contains(itId) && !await _hasPending(SyncEntity.itinerary, itId)) {
             await local.itineraries.deleteCascade(itId);
             continue;
           }
           for (final a in await local.activities.forItinerary(itId)) {
-            if (!serverActivityIds.contains(a.id) && !pendingActivities.contains(a.id)) await local.activities.delete(a.id);
+            if (!serverActivityIds.contains(a.id) && !await _hasPending(SyncEntity.activity, a.id)) {
+              await local.activities.delete(a.id);
+            }
           }
         }
       }
     }
 
     for (final t in result.trips) {
-      if (!pendingTrips.contains(t['id'].toString())) await applyServerRecord(SyncEntity.trip, t);
+      if (await _hasPending(SyncEntity.trip, t['id'].toString())) continue;
+      await applyServerRecord(SyncEntity.trip, t);
     }
     for (final it in result.itineraries) {
-      if (!pendingItineraries.contains(it['id'].toString())) await applyServerRecord(SyncEntity.itinerary, it);
+      if (await _hasPending(SyncEntity.itinerary, it['id'].toString())) continue;
+      await applyServerRecord(SyncEntity.itinerary, it);
     }
     for (final a in result.activities) {
-      if (!pendingActivities.contains(a['id'].toString())) await applyServerRecord(SyncEntity.activity, a);
+      if (await _hasPending(SyncEntity.activity, a['id'].toString())) continue;
+      await applyServerRecord(SyncEntity.activity, a);
     }
     for (final e in result.expenses) {
-      if (!pendingExpenses.contains(e['id'].toString())) await applyServerRecord(SyncEntity.expense, e);
+      if (await _hasPending(SyncEntity.expense, e['id'].toString())) continue;
+      await applyServerRecord(SyncEntity.expense, e);
     }
 
     final saved = result.savedDestinationIds.toSet();
@@ -402,8 +436,21 @@ class SyncService extends ChangeNotifier {
     await syncNow(fullPull: true);
   }
 
+  Future<void> close() async {
+    if (_closed) return;
+    _enabled = false;
+    _debounce?.cancel();
+    _timer?.cancel();
+    await _connectivitySub?.cancel();
+    _connectivitySub = null;
+    await waitForIdle();
+    _closed = true;
+  }
+
   @override
   void dispose() {
+    _enabled = false;
+    _closed = true;
     _connectivitySub?.cancel();
     _timer?.cancel();
     _debounce?.cancel();
