@@ -1,30 +1,31 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sri_lanka_travel_planner/core/theme/app_colors.dart';
+import 'package:sri_lanka_travel_planner/core/theme/app_theme.dart';
 
-import 'package:sri_lanka_travel_planner/main.dart';
+double _luminance(Color c) => c.computeLuminance();
+double contrast(Color a, Color b) {
+  final l1 = _luminance(a), l2 = _luminance(b);
+  final hi = l1 > l2 ? l1 : l2, lo = l1 > l2 ? l2 : l1;
+  return (hi + 0.05) / (lo + 0.05);
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('light and dark themes use the brand palette and typography', () {
+    final light = AppTheme.light();
+    final dark = AppTheme.dark();
+    expect(light.colorScheme.primary, AppColors.deepTeal);
+    expect(light.scaffoldBackgroundColor, AppColors.lightBackground);
+    expect(dark.scaffoldBackgroundColor, AppColors.darkBackground);
+    expect(light.textTheme.headlineMedium!.fontFamily, AppTheme.headingFont);
+    expect(light.textTheme.bodyMedium!.fontFamily, AppTheme.bodyFont);
+    expect(dark.brightness, Brightness.dark);
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('key colour pairs meet WCAG AA contrast (4.5:1)', () {
+    expect(contrast(AppColors.deepTeal, AppColors.white), greaterThan(4.5));
+    expect(contrast(AppColors.ink, AppColors.warmAmber), greaterThan(4.5));
+    expect(contrast(AppColors.ink, AppColors.lightBackground), greaterThan(4.5));
+    expect(contrast(const Color(0xFFE6EEEC), AppColors.darkBackground), greaterThan(4.5));
   });
 }
