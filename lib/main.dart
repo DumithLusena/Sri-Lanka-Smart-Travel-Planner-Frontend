@@ -1,86 +1,147 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'screens/splash_screen.dart';
-import 'screens/onboarding_screen.dart';
-import 'providers/settings_provider.dart';
-import 'providers/auth_provider.dart';
-import 'core/config/app_config.dart';
+import 'screens/budget/budget_screen.dart';
+import 'providers/trip_workspace.dart';
+import 'providers/trip_provider.dart';
+import 'data/models/trip.dart';
+import 'data/models/expense.dart';
 
 void main() {
+  final workspace = FakeTripWorkspace();
+
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<SettingsProvider>(
-          create: (_) => FakeSettingsProvider(),
+        ChangeNotifierProvider<TripWorkspace>.value(
+          value: workspace,
         ),
-        ChangeNotifierProvider<AuthProvider>(
-          create: (_) => FakeAuthProvider(),
+        ChangeNotifierProvider<TripProvider>(
+          create: (_) => FakeTripProvider(),
         ),
       ],
-      child: const TravelPlannerApp(),
+      child: const BudgetTestApp(),
     ),
   );
 }
 
-class TravelPlannerApp extends StatelessWidget {
-  const TravelPlannerApp({super.key});
+class BudgetTestApp extends StatelessWidget {
+  const BudgetTestApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: const SplashTest(),
+      theme: ThemeData(
+        useMaterial3: true,
+        colorSchemeSeed: Colors.teal,
+      ),
+      home: const BudgetScreen(),
     );
   }
 }
 
-class SplashTest extends StatefulWidget {
-  const SplashTest({super.key});
+class FakeTripWorkspace extends ChangeNotifier
+    implements TripWorkspace {
+
+  final DateTime today = DateTime.now();
+
+  late Trip _trip = Trip(
+    id: 'test-trip-001',
+    title: 'Ella Adventure',
+    description: 'Test trip',
+    startLocation: 'Colombo',
+    startDate: DateTime.now(),
+    endDate: DateTime.now().add(const Duration(days: 5)),
+    travellers: 2,
+    budget: 50000,
+    currency: 'LKR',
+  );
+
+  late List<Expense> _expenses = [
+    Expense(
+      id: 'expense-001',
+      tripId: 'test-trip-001',
+      category: ExpenseCategory.food,
+      title: 'Lunch',
+      amount: 2500,
+      expenseDate: today,
+      notes: 'Restaurant',
+    ),
+    Expense(
+      id: 'expense-002',
+      tripId: 'test-trip-001',
+      category: ExpenseCategory.transport,
+      title: 'Train ticket',
+      amount: 1500,
+      expenseDate: today,
+    ),
+    Expense(
+      id: 'expense-003',
+      tripId: 'test-trip-001',
+      category: ExpenseCategory.accommodation,
+      title: 'Hotel',
+      amount: 8000,
+      expenseDate: today.subtract(const Duration(days: 1)),
+    ),
+    Expense(
+      id: 'expense-004',
+      tripId: 'test-trip-001',
+      category: ExpenseCategory.activities,
+      title: 'Adventure activity',
+      amount: 3500,
+      expenseDate: today.subtract(const Duration(days: 1)),
+    ),
+  ];
 
   @override
-  State<SplashTest> createState() => _SplashTestState();
-}
-
-class _SplashTestState extends State<SplashTest> {
-  @override
-  void initState() {
-    super.initState();
-
-    Future.delayed(const Duration(milliseconds: 1500), () {
-      if (!mounted) return;
-
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => const OnboardingScreen(),
-        ),
-      );
-    });
-  }
+  Trip? get trip => _trip;
 
   @override
-  Widget build(BuildContext context) {
-    return const SplashScreen();
-  }
-}
-
-class FakeSettingsProvider extends ChangeNotifier implements SettingsProvider {
-  bool _onboardingSeen = false;
+  bool get loading => false;
 
   @override
-  bool get onboardingSeen => _onboardingSeen;
+  List<Expense> get expenses => List.unmodifiable(_expenses);
 
   @override
-  Future<void> completeOnboarding() async {
-    _onboardingSeen = true;
+  BudgetSummary? get budget =>
+      BudgetSummary.compute(_trip, _expenses);
+
+  @override
+  Future<void> load() async {
     notifyListeners();
   }
 
   @override
-  String get apiBaseUrl => AppConfig.defaultApiBaseUrl;
+  Future<void> setBudget(double budget) async {
+    _trip = _trip.copyWith(budget: budget);
+    notifyListeners();
+  }
 
   @override
-  bool get usingCustomApiUrl => false;
+  Future<void> saveExpense(
+      Expense expense, {
+        required bool isNew,
+      }) async {
+    if (isNew) {
+      _expenses.add(expense);
+    } else {
+      final index = _expenses.indexWhere(
+            (e) => e.id == expense.id,
+      );
+
+      if (index != -1) {
+        _expenses[index] = expense;
+      }
+    }
+
+    notifyListeners();
+  }
+
+  @override
+  Future<void> deleteExpense(Expense expense) async {
+    _expenses.removeWhere((e) => e.id == expense.id);
+    notifyListeners();
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
@@ -88,41 +149,11 @@ class FakeSettingsProvider extends ChangeNotifier implements SettingsProvider {
   }
 }
 
-class FakeAuthProvider extends ChangeNotifier implements AuthProvider {
-  bool _busy = false;
-  String? _error;
+class FakeTripProvider extends ChangeNotifier
+    implements TripProvider {
 
   @override
-  bool get busy => _busy;
-
-  @override
-  String? get error => _error;
-
-  @override
-  Map<String, String> get fieldErrors => {};
-
-  @override
-  String? takeNotice() => null;
-
-  @override
-  void clearError() {
-    _error = null;
-    notifyListeners();
-  }
-
-  @override
-  Future<bool> login(String email, String password) async {
-    return false;
-  }
-
-  @override
-  Future<bool> register(
-    String fullName,
-    String email,
-    String password,
-  ) async {
-    return false;
-  }
+  Future<void> load() async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
