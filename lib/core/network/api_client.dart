@@ -44,6 +44,44 @@ class ApiClient {
   Future<ApiResponse> post(String path, {Object? body, bool auth = true, Duration? timeout}) =>
       _send('POST', path, body: body, auth: auth, timeout: timeout);
 
+  Future<ApiResponse> postMultipart(
+    String path, {
+    required Map<String, String> fields,
+    required String fileField,
+    required String filePath,
+    bool auth = true,
+    Duration? timeout,
+  }) async {
+    final request = http.MultipartRequest('POST', _uri(path, null));
+    request.headers['Accept'] = 'application/json';
+    request.fields.addAll(fields);
+    request.files.add(await http.MultipartFile.fromPath(fileField, filePath));
+    if (auth) {
+      final token = await tokenProvider();
+      if (token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+    }
+
+    late http.Response response;
+    try {
+      response = await http.Response.fromStream(await _http.send(request))
+          .timeout(timeout ?? AppConfig.requestTimeout);
+    } on TimeoutException {
+      onReachability?.call(false);
+      throw ApiException.timeout();
+    } on http.ClientException catch (e) {
+      onReachability?.call(false);
+      throw ApiException.network(e.message);
+    } catch (e) {
+      onReachability?.call(false);
+      throw ApiException.network(e.toString());
+    }
+
+    onReachability?.call(true);
+    return _handle(response, auth: auth);
+  }
+
   Future<ApiResponse> put(String path, {Object? body, bool auth = true}) =>
       _send('PUT', path, body: body, auth: auth);
 

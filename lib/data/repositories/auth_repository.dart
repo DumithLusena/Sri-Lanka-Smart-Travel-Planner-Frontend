@@ -1,3 +1,4 @@
+import 'dart:io';
 import '../../core/storage/token_storage.dart';
 import '../local/local_database.dart';
 import '../models/user.dart';
@@ -25,10 +26,18 @@ class AuthRepository {
     return session.user;
   }
 
-  Future<AppUser> register(String fullName, String email, String password) async {
-    final session = await api.register(fullName: fullName.trim(), email: email.trim(), password: password);
-    await _persist(session);
-    return session.user;
+  Future<void> register(
+    String fullName,
+    String email,
+    String password, {
+    File? avatar,
+  }) async {
+    await api.register(
+      fullName: fullName.trim(),
+      email: email.trim(),
+      password: password,
+      avatarPath: avatar?.path,
+    );
   }
 
   Future<void> _persist(AuthSession session) async {
@@ -52,6 +61,23 @@ class AuthRepository {
     final user = await api.updateProfile(fields);
     await cacheUser(user);
     return user;
+  }
+
+  Future<AppUser> uploadAvatar(File file) async {
+    final user = await api.uploadAvatar(file.path);
+    await cacheUser(user);
+    return user;
+  }
+
+  Future<AppUser> deleteAvatar() async {
+    final user = await api.deleteAvatar();
+    await cacheUser(user);
+    return user;
+  }
+
+  Future<void> deleteAccount() async {
+    await api.deleteAccount();
+    await logout();
   }
 
   Future<void> changePassword(String current, String next) =>

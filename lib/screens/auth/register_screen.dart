@@ -104,8 +104,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!_formKey.currentState!.validate()) return;
     final ok = await context
         .read<AuthProvider>()
-        .register(_name.text, _email.text, _password.text);
-    if (ok && mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+        .register(_name.text, _email.text, _password.text, avatar: _profileImage);
+    if (ok && mounted) {
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop();
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Account created. Please log in.')),
+      );
+    }
   }
 
   @override

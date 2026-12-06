@@ -23,18 +23,47 @@ class AuthApi {
   AuthApi(this._c);
   final ApiClient _c;
 
-  Future<AuthSession> register({required String fullName, required String email, required String password}) async =>
-      AuthSession.fromJson((await _c.post('/auth/register',
-          auth: false, body: {'fullName': fullName, 'email': email, 'password': password}))
-          .map);
+  Future<AuthSession> register({
+    required String fullName,
+    required String email,
+    required String password,
+    String? avatarPath,
+  }) async {
+    final fields = {'fullName': fullName, 'email': email, 'password': password};
+    final response = avatarPath == null
+        ? await _c.post('/register', auth: false, body: fields)
+        : await _c.postMultipart(
+            '/register',
+            auth: false,
+            fields: fields,
+            fileField: 'avatar',
+            filePath: avatarPath,
+          );
+    return AuthSession.fromJson(response.map);
+  }
 
   Future<AuthSession> login({required String email, required String password}) async =>
-      AuthSession.fromJson((await _c.post('/auth/login', auth: false, body: {'email': email, 'password': password})).map);
+      AuthSession.fromJson((await _c.post('/login', auth: false, body: {'email': email, 'password': password})).map);
 
   Future<AppUser> me() async => AppUser.fromJson((await _c.get('/users/me')).map);
 
   Future<AppUser> updateProfile(Map<String, dynamic> fields) async =>
       AppUser.fromJson((await _c.put('/users/me', body: fields)).map);
+
+  Future<AppUser> uploadAvatar(String filePath) async => AppUser.fromJson(
+        (await _c.postMultipart(
+          '/users/me/avatar',
+          fields: const {},
+          fileField: 'avatar',
+          filePath: filePath,
+        ))
+            .map,
+      );
+
+  Future<AppUser> deleteAvatar() async =>
+      AppUser.fromJson((await _c.delete('/users/me/avatar')).map);
+
+  Future<void> deleteAccount() => _c.delete('/users/me');
 
   Future<void> changePassword({required String currentPassword, required String newPassword}) =>
       _c.put('/users/me/password', body: {'currentPassword': currentPassword, 'newPassword': newPassword});
