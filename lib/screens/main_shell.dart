@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
 import '../providers/destination_provider.dart';
 import '../providers/trip_provider.dart';
 import '../widgets/custom_bottom_navigation.dart';
+import '../widgets/login_required_view.dart';
 import '../widgets/offline_indicator.dart';
 import 'ai/ai_planner_screen.dart';
 import 'explore/explore_screen.dart';
@@ -56,7 +58,9 @@ class _MainShellState extends State<MainShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<DestinationProvider>().load();
-      context.read<TripProvider>().load();
+      if (context.read<AuthProvider>().canUseAccountFeatures) {
+        context.read<TripProvider>().load();
+      }
     });
   }
 
@@ -76,6 +80,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    final isGuest = context.watch<AuthProvider>().isGuest;
     return ChangeNotifierProvider<ShellController>.value(
       value: _controller,
       child: PopScope(
@@ -99,7 +104,9 @@ class _MainShellState extends State<MainShell> {
                 Navigator(
                   key: _navigatorKeys[i],
                   onGenerateRoute: (settings) => MaterialPageRoute(
-                      builder: (_) => _tabs[i], settings: settings),
+                      builder: (_) =>
+                          _GuestTabGate(index: i, child: _tabs[i]),
+                      settings: settings),
                 ),
             ],
           ),
@@ -107,8 +114,11 @@ class _MainShellState extends State<MainShell> {
             mainAxisSize: MainAxisSize.min,
             children: [
               OfflineIndicator(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const OfflineDataScreen())),
+                onTap: isGuest
+                    ? () => showGuestLoginPrompt(context)
+                    : () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => const OfflineDataScreen(),
+                        )),
               ),
               CustomBottomNavigation(
                   currentIndex: _controller.index, onTap: _onTap),
@@ -117,5 +127,24 @@ class _MainShellState extends State<MainShell> {
         ),
       ),
     );
+  }
+}
+
+class _GuestTabGate extends StatelessWidget {
+  const _GuestTabGate({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final isGuest = context.watch<AuthProvider>().isGuest;
+    if (isGuest &&
+        (index == ShellController.trips ||
+            index == ShellController.planner ||
+            index == ShellController.saved)) {
+      return const LoginRequiredView();
+    }
+    return child;
   }
 }

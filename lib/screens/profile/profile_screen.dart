@@ -12,6 +12,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/destination_provider.dart';
 import '../../providers/trip_provider.dart';
 import '../../widgets/section_header.dart';
+import '../auth/register_screen.dart';
 import '../settings/offline_data_screen.dart';
 import '../settings/settings_screen.dart';
 import 'edit_profile_screen.dart';
@@ -142,6 +143,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final auth = context.watch<AuthProvider>();
+    if (auth.isGuest) return _guestView(context);
     final user = auth.user;
     final avatarUrl = user?.avatarUrl;
     final trips = context.watch<TripProvider>();
@@ -301,6 +303,59 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Center(
               child: Text('${AppConfig.appName} · v${AppConfig.appVersion}',
                   style: theme.textTheme.labelSmall)),
+        ],
+      ),
+    );
+  }
+
+  Widget _guestView(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profile')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+            Spacing.screen, Spacing.lg, Spacing.screen, 100),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(Spacing.xl),
+              child: Column(
+                children: [
+                  Icon(Icons.travel_explore,
+                      size: 44, color: theme.colorScheme.primary),
+                  const SizedBox(height: Spacing.md),
+                  Text("You're browsing as a guest",
+                      style: theme.textTheme.titleLarge,
+                      textAlign: TextAlign.center),
+                  const SizedBox(height: Spacing.sm),
+                  Text(
+                    'Log in or create an account to save places and plan trips.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: Spacing.lg),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () => context.read<AuthProvider>().logout(),
+                      child: const Text('Log in'),
+                    ),
+                  ),
+                  const SizedBox(height: Spacing.sm),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                            builder: (_) => const RegisterScreen()),
+                      ),
+                      child: const Text('Create account'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

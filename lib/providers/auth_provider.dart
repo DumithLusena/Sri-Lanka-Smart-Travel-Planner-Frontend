@@ -5,14 +5,20 @@ import '../core/network/api_exception.dart';
 import '../data/models/user.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/sync/sync_service.dart';
+import 'settings_provider.dart';
 
-enum AuthStatus { unknown, unauthenticated, authenticated }
+enum AuthStatus { unknown, unauthenticated, authenticated, guest }
 
 class AuthProvider extends ChangeNotifier {
-  AuthProvider({required this.repository, required this.sync});
+  AuthProvider({
+    required this.repository,
+    required this.sync,
+    required this.settings,
+  });
 
   final AuthRepository repository;
   final SyncService sync;
+  final SettingsProvider settings;
 
   AuthStatus _status = AuthStatus.unknown;
   AppUser? _user;
@@ -24,6 +30,8 @@ class AuthProvider extends ChangeNotifier {
   AuthStatus get status => _status;
   AppUser? get user => _user;
   bool get isAuthenticated => _status == AuthStatus.authenticated;
+  bool get isGuest => _status == AuthStatus.guest;
+  bool get canUseAccountFeatures => isAuthenticated;
   bool get busy => _busy;
   String? get error => _error;
   Map<String, String> get fieldErrors => _fieldErrors;
@@ -37,15 +45,31 @@ class AuthProvider extends ChangeNotifier {
   Future<void> init() async {
     final restored = await repository.restoreSession();
     if (restored != null) {
+      await settings.setGuestMode(false);
       _user = restored;
       _status = AuthStatus.authenticated;
       notifyListeners();
       await sync.enable();
       unawaited(_refreshProfileQuietly());
     } else {
-      _status = AuthStatus.unauthenticated;
+      if (settings.guestMode) {
+        await sync.disable();
+        await repository.logout();
+        _status = AuthStatus.guest;
+      } else {
+        _status = AuthStatus.unauthenticated;
+      }
       notifyListeners();
     }
+  }
+
+  Future<void> continueAsGuest() async {
+    await sync.disable();
+    await repository.logout();
+    await settings.setGuestMode(true);
+    _user = null;
+    _status = AuthStatus.guest;
+    notifyListeners();
   }
 
   Future<void> _refreshProfileQuietly() async {
@@ -57,7 +81,8 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> login(String email, String password) => _authenticate(() => repository.login(email, password));
+  Future<bool> login(String email, String password) =>
+      _authenticate(() => repository.login(email, password));
 
   Future<bool> register(
     String fullName,
@@ -71,6 +96,15 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
     try {
       await repository.register(fullName, email, password, avatar: avatar);
+      if (isGuest) {
+        await settings.setGuestMode(false);
+        _status = AuthStatus.unauthenticated;
+        _user = await repository.login(email, password);
+        _status = AuthStatus.authenticated;
+        await sync.enable();
+      } else {
+        await settings.setGuestMode(false);
+      }
       return true;
     } on ApiException catch (e) {
       _error = e.isNetworkError
@@ -94,11 +128,14 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
     try {
       _user = await action();
+      await settings.setGuestMode(false);
       _status = AuthStatus.authenticated;
       await sync.enable();
       return true;
     } on ApiException catch (e) {
-      _error = e.isNetworkError ? 'Cannot reach the server. Check your connection and server address in Settings.' : e.message;
+      _error = e.isNetworkError
+          ? 'Cannot reach the server. Check your connection and server address in Settings.'
+          : e.message;
       _fieldErrors = e.fieldErrors;
       return false;
     } catch (e) {
@@ -111,12 +148,15 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<String?> updateProfile(Map<String, dynamic> fields) async {
+    if (!isAuthenticated) return 'Log in to edit your profile.';
     try {
       _user = await repository.updateProfile(fields);
       notifyListeners();
       return null;
     } on ApiException catch (e) {
-      return e.isNetworkError ? 'Profile changes need an internet connection.' : e.displayMessage;
+      return e.isNetworkError
+          ? 'Profile changes need an internet connection.'
+          : e.displayMessage;
     }
   }
 
@@ -127,30 +167,38 @@ class AuthProvider extends ChangeNotifier {
   Future<String?> deleteAvatar() => _updateAvatar(repository.deleteAvatar);
 
   Future<String?> _updateAvatar(Future<AppUser> Function() update) async {
+    if (!isAuthenticated) return 'Log in to manage your profile photo.';
     try {
       _user = await update();
       notifyListeners();
       return null;
     } on ApiException catch (e) {
-      return e.isNetworkError ? 'Profile photos need an internet connection.' : e.displayMessage;
+      return e.isNetworkError
+          ? 'Profile photos need an internet connection.'
+          : e.displayMessage;
     }
   }
 
   Future<String?> changePassword(String current, String next) async {
+    if (!isAuthenticated) return 'Log in to change your password.';
     try {
       await repository.changePassword(current, next);
       return null;
     } on ApiException catch (e) {
-      return e.isNetworkError ? 'Changing your password needs an internet connection.' : e.displayMessage;
+      return e.isNetworkError
+          ? 'Changing your password needs an internet connection.'
+          : e.displayMessage;
     }
   }
 
   Future<String?> deleteAccount() async {
+    if (!isAuthenticated) return 'Log in to delete your account.';
     _busy = true;
     notifyListeners();
     try {
       await sync.disable();
       await repository.deleteAccount();
+      await settings.setGuestMode(false);
       _user = null;
       _status = AuthStatus.unauthenticated;
       return null;
@@ -171,6 +219,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void> logout({String? notice}) async {
     await sync.disable();
     await repository.logout();
+    await settings.setGuestMode(false);
     _user = null;
     _status = AuthStatus.unauthenticated;
     _notice = notice;

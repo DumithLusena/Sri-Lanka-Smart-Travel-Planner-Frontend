@@ -76,19 +76,27 @@ class _AppBootstrapState extends State<AppBootstrap> {
       connectivity: connectivity,
     );
 
-    final auth = AuthProvider(repository: authRepository, sync: sync);
-    api.onUnauthorized = auth.handleUnauthorized;
-
     final settings = SettingsProvider(
       dao: local.settings,
       apiClient: api,
       connectivity: connectivity,
     );
+    final auth = AuthProvider(
+      repository: authRepository,
+      sync: sync,
+      settings: settings,
+    );
+    api.onUnauthorized = auth.handleUnauthorized;
     final destinations = DestinationProvider(
       repository: destinationRepository,
       sync: sync,
+      auth: auth,
     );
-    final trips = TripProvider(repository: tripRepository, sync: sync);
+    final trips = TripProvider(
+      repository: tripRepository,
+      sync: sync,
+      auth: auth,
+    );
     final images = ImageCacheService(dao: local.images);
 
     final services = _AppServices(
@@ -110,9 +118,9 @@ class _AppBootstrapState extends State<AppBootstrap> {
 
     await settings.load();
     unawaited(connectivity.probe());
-    await destinations.load(refresh: false);
-    await trips.load();
     await auth.init();
+    await destinations.load(refresh: false);
+    if (auth.canUseAccountFeatures) await trips.load();
     return services;
   }
 
@@ -212,7 +220,7 @@ class _AuthGateState extends State<_AuthGate> {
     if (auth.status == AuthStatus.unknown) {
       return const SplashScreen();
     }
-    if (auth.isAuthenticated) {
+    if (auth.isAuthenticated || auth.isGuest) {
       _onboardingSeen = context.read<SettingsProvider>().onboardingSeen;
       return const MainShell();
     }

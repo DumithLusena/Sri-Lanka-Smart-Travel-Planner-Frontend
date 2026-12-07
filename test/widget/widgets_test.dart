@@ -20,6 +20,7 @@ import 'package:sri_lanka_travel_planner/screens/auth/login_screen.dart';
 import 'package:sri_lanka_travel_planner/widgets/budget_summary_card.dart';
 import 'package:sri_lanka_travel_planner/widgets/custom_bottom_navigation.dart';
 import 'package:sri_lanka_travel_planner/widgets/empty_state.dart';
+import 'package:sri_lanka_travel_planner/widgets/login_required_view.dart';
 
 Widget wrap(Widget child) => MaterialApp(theme: AppTheme.light(), home: Scaffold(body: child));
 
@@ -53,6 +54,13 @@ void main() {
     expect(tappedIndex, 3);
   });
 
+  testWidgets('login-required screen renders login and create-account actions', (tester) async {
+    await tester.pumpWidget(wrap(const LoginRequiredView()));
+    expect(find.text('Log in'), findsOneWidget);
+    expect(find.text('Create account'), findsOneWidget);
+    expect(find.text('Login required'), findsOneWidget);
+  });
+
   testWidgets('budget card warns when over budget', (tester) async {
     final trip = Trip(id: 't', title: 'x', startDate: DateTime(2027, 1, 1), endDate: DateTime(2027, 1, 2), budget: 1000);
     final summary = BudgetSummary.compute(trip, [
@@ -78,11 +86,12 @@ void main() {
     );
     final connectivity = ConnectivityService(baseUrl: () => api.baseUrl, client: MockClient((_) async => http.Response('', 503)));
     final sync = SyncService(local: local, api: SyncApi(api), connectivity: connectivity);
+    final settings = SettingsProvider(dao: local.settings, apiClient: api, connectivity: connectivity);
     final auth = AuthProvider(
       repository: AuthRepository(api: AuthApi(api), tokens: MemoryTokenStorage(), local: local),
       sync: sync,
+      settings: settings,
     );
-    final settings = SettingsProvider(dao: local.settings, apiClient: api, connectivity: connectivity);
 
     await tester.pumpWidget(MultiProvider(
       providers: [
@@ -93,6 +102,7 @@ void main() {
     ));
     await tester.pump();
 
+    expect(find.text('Continue as guest'), findsOneWidget);
     await tester.tap(find.text('Log in'));
     await tester.pump();
     expect(find.text('Email is required'), findsOneWidget);

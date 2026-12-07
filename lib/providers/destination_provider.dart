@@ -4,12 +4,20 @@ import '../core/network/api_exception.dart';
 import '../data/models/destination.dart';
 import '../data/repositories/destination_repository.dart';
 import '../data/sync/sync_service.dart';
+import 'auth_provider.dart';
 
 class DestinationProvider extends ChangeNotifier {
-  DestinationProvider({required this.repository, required this.sync}) {
+  DestinationProvider({
+    required this.repository,
+    required this.sync,
+    required this.auth,
+  }) {
     sync.addListener(_onSync);
+    auth.addListener(_onAuthChanged);
     _connectivitySub = repository.connectivity.changes.listen((online) {
-      final stale = _lastUpdated == null || DateTime.now().difference(_lastUpdated!) > const Duration(hours: 6);
+      final stale = _lastUpdated == null ||
+          DateTime.now().difference(_lastUpdated!) >
+              const Duration(hours: 6);
       if (online && _initialised && !_loading && (_all.isEmpty || stale)) unawaited(load());
     });
   }
@@ -18,6 +26,7 @@ class DestinationProvider extends ChangeNotifier {
 
   final DestinationRepository repository;
   final SyncService sync;
+  final AuthProvider auth;
 
   List<Destination> _all = const [];
   List<DestinationCategory> _categories = const [];
@@ -52,9 +61,10 @@ class DestinationProvider extends ChangeNotifier {
       .where((d) => d.matches(_query))
       .toList();
 
-  bool isSaved(int id) => _savedIds.contains(id);
+  bool isSaved(int id) => auth.canUseAccountFeatures && _savedIds.contains(id);
 
   List<Destination> get saved {
+    if (!auth.canUseAccountFeatures) return const [];
     final byId = {for (final d in _all) d.id: d};
     return _savedIds.map((id) => byId[id]).whereType<Destination>().toList();
   }
@@ -113,6 +123,9 @@ class DestinationProvider extends ChangeNotifier {
   }
 
   Future<void> toggleSaved(int id) async {
+    if (!auth.canUseAccountFeatures) {
+      throw StateError('Saving destinations requires an account.');
+    }
     final save = !isSaved(id);
     _savedIds = save ? [id, ..._savedIds] : _savedIds.where((x) => x != id).toList();
     notifyListeners();
@@ -126,8 +139,24 @@ class DestinationProvider extends ChangeNotifier {
   }
 
   void _onSync() {
-    if (sync.dataRevision == _seenRevision || !_initialised) return;
+    if (auth.isGuest ||
+        sync.dataRevision == _seenRevision ||
+        !_initialised) {
+      return;
+    }
     _seenRevision = sync.dataRevision;
+    repository.savedIds().then((ids) {
+      _savedIds = ids;
+      notifyListeners();
+    });
+  }
+
+  void _onAuthChanged() {
+    if (!auth.canUseAccountFeatures) {
+      _savedIds = const [];
+      notifyListeners();
+      return;
+    }
     repository.savedIds().then((ids) {
       _savedIds = ids;
       notifyListeners();
@@ -138,6 +167,7 @@ class DestinationProvider extends ChangeNotifier {
   void dispose() {
     _connectivitySub?.cancel();
     sync.removeListener(_onSync);
+    auth.removeListener(_onAuthChanged);
     super.dispose();
   }
 }

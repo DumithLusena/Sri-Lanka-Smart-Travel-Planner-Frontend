@@ -19,6 +19,7 @@ import '../../widgets/search_bar.dart';
 import '../../widgets/section_header.dart';
 import '../main_shell.dart';
 import '../trip/trip_details_screen.dart';
+import '../../widgets/login_required_view.dart';
 import 'destination_details_screen.dart';
 
 class ExploreScreen extends StatelessWidget {
@@ -30,6 +31,10 @@ class ExploreScreen extends StatelessWidget {
     final online = context.watch<ConnectivityService>().isOnline;
 
     Future<void> toggle(Destination d) async {
+      if (context.read<AuthProvider>().isGuest) {
+        await showGuestLoginPrompt(context);
+        return;
+      }
       final wasSaved = provider.isSaved(d.id);
       try {
         await provider.toggleSaved(d.id);
@@ -351,6 +356,7 @@ class _NextTripBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (context.watch<AuthProvider>().isGuest) return const SizedBox.shrink();
     final trip = context.watch<TripProvider>().nextTrip;
     if (trip == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
@@ -440,9 +446,15 @@ class _AiBanner extends StatelessWidget {
                       foregroundColor: AppColors.ink,
                       minimumSize: const Size(0, 42),
                     ),
-                    onPressed: () => context
-                        .read<ShellController>()
-                        .go(ShellController.planner),
+                    onPressed: () async {
+                      if (context.read<AuthProvider>().isGuest) {
+                        await showGuestLoginPrompt(context);
+                      } else {
+                        context
+                            .read<ShellController>()
+                            .go(ShellController.planner);
+                      }
+                    },
                     icon: const Icon(Icons.auto_awesome, size: 18),
                     label: const Text('Try AI Planner'),
                   ),

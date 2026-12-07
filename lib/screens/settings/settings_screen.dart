@@ -11,7 +11,6 @@ import '../../providers/auth_provider.dart';
 import '../../providers/destination_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/section_header.dart';
-import 'offline_data_screen.dart';
 import 'server_settings_sheet.dart';
 import '../profile/edit_profile_screen.dart';
 
@@ -56,7 +55,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final settings = context.watch<SettingsProvider>();
     final connectivity = context.watch<ConnectivityService>();
     final destinations = context.watch<DestinationProvider>();
-    final user = context.watch<AuthProvider>().user;
+    final auth = context.watch<AuthProvider>();
+    final user = auth.user;
     final avatarUrl = user?.avatarUrl;
     final theme = Theme.of(context);
 
@@ -66,32 +66,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
         padding: const EdgeInsets.fromLTRB(
             Spacing.screen, 0, Spacing.screen, Spacing.xxl),
         children: [
-          Card(
-            child: ListTile(
-              leading: CircleAvatar(
-                radius: 26,
-                backgroundColor: AppColors.warmAmber,
-                backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
-                    ? NetworkImage(avatarUrl)
-                    : null,
-                child: avatarUrl == null || avatarUrl.isEmpty
-                    ? Text(
-                        user?.initials ?? '?',
-                        style: const TextStyle(
-                          color: AppColors.ink,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      )
-                    : null,
+          if (!auth.isGuest)
+            Card(
+              child: ListTile(
+                leading: CircleAvatar(
+                  radius: 26,
+                  backgroundColor: AppColors.warmAmber,
+                  backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
+                      ? NetworkImage(avatarUrl)
+                      : null,
+                  child: avatarUrl == null || avatarUrl.isEmpty
+                      ? Text(
+                          user?.initials ?? '?',
+                          style: const TextStyle(
+                            color: AppColors.ink,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        )
+                      : null,
+                ),
+                title: Text(user?.fullName ?? ''),
+                subtitle: Text(user?.email ?? ''),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const EditProfileScreen(),
+                )),
               ),
-              title: Text(user?.fullName ?? ''),
-              subtitle: Text(user?.email ?? ''),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const EditProfileScreen(),
-              )),
             ),
-          ),
           const SectionHeader(
               title: 'Appearance',
               padding: EdgeInsets.only(top: Spacing.md, bottom: Spacing.md)),
@@ -113,6 +114,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
             selected: {settings.themeMode},
             onSelectionChanged: (s) => settings.setThemeMode(s.first),
           ),
+          if (auth.isGuest) ...[
+            const SizedBox(height: Spacing.lg),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.dns_outlined),
+                title: const Text('Server connection'),
+                subtitle: const Text('Configure the travel planner server'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showServerSettingsSheet(context),
+              ),
+            ),
+          ],
           const SectionHeader(
               title: 'Storage',
               padding: EdgeInsets.only(top: Spacing.xl, bottom: Spacing.md)),

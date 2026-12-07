@@ -99,6 +99,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                     CircularProgressIndicator(strokeWidth: 2.5))
                             : const Text('Log in'),
                       ),
+                      const SizedBox(height: Spacing.md),
+                      OutlinedButton(
+                        onPressed: auth.busy
+                            ? null
+                            : () => auth.continueAsGuest(),
+                        child: const Text('Continue as guest'),
+                      ),
                       const SizedBox(height: Spacing.lg),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,

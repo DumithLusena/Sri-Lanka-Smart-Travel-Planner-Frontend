@@ -8,10 +8,12 @@ import '../../core/utils/app_icons.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/destination.dart';
 import '../../data/models/trip.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/destination_provider.dart';
 import '../../providers/trip_provider.dart';
 import '../../widgets/destination_card.dart';
 import '../../widgets/destination_image.dart';
+import '../../widgets/login_required_view.dart';
 import '../../widgets/section_header.dart';
 import '../ai/ai_planner_screen.dart';
 import '../trip/trip_details_screen.dart';
@@ -71,6 +73,10 @@ class DestinationDetailsScreen extends StatelessWidget {
                 child: SaveButton(
                   isSaved: saved,
                   onPressed: () async {
+                    if (context.read<AuthProvider>().isGuest) {
+                      await showGuestLoginPrompt(context);
+                      return;
+                    }
                     await provider.toggleSaved(d.id);
                     if (context.mounted)
                       showAppSnack(context,
@@ -226,10 +232,16 @@ class DestinationDetailsScreen extends StatelessWidget {
               const SizedBox(width: Spacing.md),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => AiPlannerScreen(
-                        prefill: PlannerPrefill(destination: d)),
-                  )),
+                  onPressed: () async {
+                    if (context.read<AuthProvider>().isGuest) {
+                      await showGuestLoginPrompt(context);
+                    } else {
+                      Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => AiPlannerScreen(
+                            prefill: PlannerPrefill(destination: d)),
+                      ));
+                    }
+                  },
                   icon: const Icon(Icons.auto_awesome),
                   label: const Text('Plan with AI'),
                 ),
@@ -260,6 +272,10 @@ class DestinationDetailsScreen extends StatelessWidget {
   }
 
   Future<void> _addToTrip(BuildContext context, Destination d) async {
+    if (context.read<AuthProvider>().isGuest) {
+      await showGuestLoginPrompt(context);
+      return;
+    }
     final tripProvider = context.read<TripProvider>();
     final trips = [
       ...tripProvider.byStatus(TripStatus.ongoing),
