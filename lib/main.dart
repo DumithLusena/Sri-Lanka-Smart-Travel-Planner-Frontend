@@ -19,8 +19,8 @@ import 'providers/destination_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/trip_provider.dart';
 import 'screens/auth/login_screen.dart';
+import 'screens/main_shell.dart';
 import 'screens/onboarding_screen.dart';
-import 'screens/profile/profile_screen.dart';
 import 'screens/splash_screen.dart';
 
 void main() {
@@ -214,7 +214,7 @@ class _AuthGateState extends State<_AuthGate> {
     }
     if (auth.isAuthenticated) {
       _onboardingSeen = context.read<SettingsProvider>().onboardingSeen;
-      return const ProfileScreen();
+      return const MainShell();
     }
     return _onboardingSeen ? const LoginScreen() : const OnboardingScreen();
   }

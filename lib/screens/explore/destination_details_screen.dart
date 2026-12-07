@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_icons.dart';
@@ -186,21 +187,12 @@ class DestinationDetailsScreen extends StatelessWidget {
                   const SizedBox(height: Spacing.xl),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.my_location),
-                    title: const Text('Coordinates'),
+                    leading: const Icon(Icons.map_outlined),
+                    title: const Text('Open in map'),
                     subtitle: Text(
                         '${d.latitude.toStringAsFixed(4)}, ${d.longitude.toStringAsFixed(4)}'),
-                    trailing: IconButton(
-                      tooltip: 'Copy coordinates',
-                      icon: const Icon(Icons.copy),
-                      onPressed: () async {
-                        await Clipboard.setData(ClipboardData(
-                            text: '${d.latitude},${d.longitude}'));
-                        if (context.mounted)
-                          showAppSnack(context,
-                              'Coordinates copied — paste into your maps app');
-                      },
-                    ),
+                    trailing: const Icon(Icons.open_in_new),
+                    onTap: () => _openMap(context, d),
                   ),
                   Text(
                     'Costs are indicative estimates for planning. Check opening times, entry fees and seasonal closures with official sources.',
@@ -247,6 +239,24 @@ class DestinationDetailsScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _openMap(BuildContext context, Destination destination) async {
+    final uri = Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': '${destination.name}, ${destination.locationLabel}, Sri Lanka',
+      'center': '${destination.latitude},${destination.longitude}',
+    });
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && context.mounted) {
+        showAppSnack(context, 'Could not open the map', error: true);
+      }
+    } on PlatformException {
+      if (context.mounted) {
+        showAppSnack(context, 'Could not open the map', error: true);
+      }
+    }
   }
 
   Future<void> _addToTrip(BuildContext context, Destination d) async {
