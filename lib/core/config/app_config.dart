@@ -9,8 +9,12 @@ class AppConfig {
 
   static const String _definedBaseUrl = String.fromEnvironment('API_BASE_URL');
 
+  static const String _productionApiBaseUrl =
+      'https://sri-lanka-smart-travel-planner-back.vercel.app/api';
+
   static String get defaultApiBaseUrl {
     if (_definedBaseUrl.isNotEmpty) return _definedBaseUrl;
+    if (kReleaseMode) return _productionApiBaseUrl;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:3000/api';
     }

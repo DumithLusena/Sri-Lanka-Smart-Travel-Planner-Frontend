@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.CAMERA" />
     <application
-        android:label="sl_travel_planner"
+        android:label="Lanka Planner"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

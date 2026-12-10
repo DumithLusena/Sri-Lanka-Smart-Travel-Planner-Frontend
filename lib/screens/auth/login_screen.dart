@@ -123,13 +123,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
                       const SizedBox(height: Spacing.xl),
-                      Center(
-                        child: TextButton.icon(
-                          onPressed: () => showServerSettingsSheet(context),
-                          icon: const Icon(Icons.dns_outlined, size: 18),
-                          label: const Text('Server connection'),
-                        ),
-                      ),
                     ],
                   ),
                 ),

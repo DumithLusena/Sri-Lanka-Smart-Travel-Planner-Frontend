@@ -304,6 +304,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final user = context.watch<AuthProvider>().user;
+    final avatarUrl = user?.avatarUrl;
     final hour = DateTime.now().hour;
     final greeting = hour < 12
         ? 'Good morning'
@@ -339,9 +340,15 @@ class _Header extends StatelessWidget {
               child: CircleAvatar(
                 radius: 24,
                 backgroundColor: AppColors.warmAmber,
-                child: Text(user?.initials ?? '?',
-                    style: const TextStyle(
-                        color: AppColors.ink, fontWeight: FontWeight.w700)),
+                backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
+                    ? NetworkImage(avatarUrl)
+                    : null,
+                child: avatarUrl == null || avatarUrl.isEmpty
+                    ? Text(user?.initials ?? '?',
+                        style: const TextStyle(
+                            color: AppColors.ink,
+                            fontWeight: FontWeight.w700))
+                    : null,
               ),
             ),
           ),
