@@ -18,6 +18,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _email = TextEditingController();
+  final _phone = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   final ImagePicker _picker = ImagePicker();
@@ -35,6 +36,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void dispose() {
     _name.dispose();
     _email.dispose();
+    _phone.dispose();
     _password.dispose();
     _confirm.dispose();
     super.dispose();
@@ -104,7 +106,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!_formKey.currentState!.validate()) return;
     final ok = await context
         .read<AuthProvider>()
-        .register(_name.text, _email.text, _password.text, avatar: _profileImage);
+        .register(_name.text, _email.text, _phone.text, _password.text,
+            avatar: _profileImage);
     if (ok && mounted) {
       final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
@@ -228,6 +231,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                       auth.error!.contains('already exists')
                                   ? auth.error
                                   : null),
+                        ),
+                      ),
+                      const SizedBox(height: Spacing.lg),
+                      TextFormField(
+                        controller: _phone,
+                        keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.telephoneNumber],
+                        validator: Validators.requiredPhone,
+                        decoration: InputDecoration(
+                          labelText: 'Mobile number',
+                          prefixIcon: const Icon(Icons.phone_outlined),
+                          errorText: auth.fieldErrors['phone'],
                         ),
                       ),
                       const SizedBox(height: Spacing.lg),

@@ -26,10 +26,11 @@ class AuthApi {
   Future<AuthSession> register({
     required String fullName,
     required String email,
+    required String phone,
     required String password,
     String? avatarPath,
   }) async {
-    final fields = {'fullName': fullName, 'email': email, 'password': password};
+    final fields = {'fullName': fullName, 'email': email, 'phone': phone, 'password': password};
     final response = avatarPath == null
         ? await _c.post('/register', auth: false, body: fields)
         : await _c.postMultipart(
@@ -44,6 +45,15 @@ class AuthApi {
 
   Future<AuthSession> login({required String email, required String password}) async =>
       AuthSession.fromJson((await _c.post('/login', auth: false, body: {'email': email, 'password': password})).map);
+
+  Future<void> forgotPassword(String email) =>
+      _c.post('/forgot-password', auth: false, body: {'email': email});
+
+  Future<String> verifyResetCode({required String email, required String code}) async =>
+      (await _c.post('/verify-reset-code', auth: false, body: {'email': email, 'code': code})).map['resetToken'].toString();
+
+  Future<void> resetPassword({required String resetToken, required String newPassword}) =>
+      _c.post('/reset-password', auth: false, body: {'resetToken': resetToken, 'newPassword': newPassword});
 
   Future<AppUser> me() async => AppUser.fromJson((await _c.get('/users/me')).map);
 

@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart';
 import '../providers/settings_provider.dart';
-import 'auth/login_screen.dart';
 
 class _Page {
   const _Page(this.icon, this.accent, this.title, this.body, this.colors);
@@ -58,15 +57,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _finish() async {
     await context.read<SettingsProvider>().completeOnboarding();
-
-    if (!mounted) return;
-
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const LoginScreen(),
-      ),
-    );
   }
 
   @override

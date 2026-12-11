@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 class AppConfig {
   AppConfig._();
 
@@ -14,11 +12,7 @@ class AppConfig {
 
   static String get defaultApiBaseUrl {
     if (_definedBaseUrl.isNotEmpty) return _definedBaseUrl;
-    if (kReleaseMode) return _productionApiBaseUrl;
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:3000/api';
-    }
-    return 'http://localhost:3000/api';
+    return _productionApiBaseUrl;
   }
 
   static const Duration requestTimeout = Duration(seconds: 15);

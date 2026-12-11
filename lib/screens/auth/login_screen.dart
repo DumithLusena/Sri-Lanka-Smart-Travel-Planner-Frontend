@@ -6,6 +6,7 @@ import '../../providers/auth_provider.dart';
 import '../../widgets/section_header.dart';
 import '../settings/server_settings_sheet.dart';
 import 'auth_widgets.dart';
+import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -43,6 +44,16 @@ class _LoginScreenState extends State<LoginScreen> {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
     await context.read<AuthProvider>().login(_email.text, _password.text);
+  }
+
+  Future<void> _forgotPassword() async {
+    final email = await Navigator.of(context).push<String>(MaterialPageRoute(
+        builder: (_) => ForgotPasswordScreen(initialEmail: _email.text)));
+    if (email == null || !mounted) return;
+    _email.text = email;
+    _password.clear();
+    context.read<AuthProvider>().clearError();
+    showAppSnack(context, 'Password updated. Please log in.');
   }
 
   @override
@@ -88,7 +99,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         errorText: auth.fieldErrors['password'],
                         onSubmitted: (_) => _submit(),
                       ),
-                      const SizedBox(height: Spacing.xl),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: auth.busy ? null : _forgotPassword,
+                          child: const Text('Forgot password?'),
+                        ),
+                      ),
+                      const SizedBox(height: Spacing.sm),
                       FilledButton(
                         onPressed: auth.busy ? null : _submit,
                         child: auth.busy

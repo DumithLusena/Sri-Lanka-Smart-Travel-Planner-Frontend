@@ -87,6 +87,7 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> register(
     String fullName,
     String email,
+    String phone,
     String password, {
     File? avatar,
   }) async {
@@ -95,7 +96,7 @@ class AuthProvider extends ChangeNotifier {
     _fieldErrors = const {};
     notifyListeners();
     try {
-      await repository.register(fullName, email, password, avatar: avatar);
+      await repository.register(fullName, email, phone, password, avatar: avatar);
       if (isGuest) {
         await settings.setGuestMode(false);
         _status = AuthStatus.unauthenticated;
@@ -188,6 +189,34 @@ class AuthProvider extends ChangeNotifier {
       return e.isNetworkError
           ? 'Changing your password needs an internet connection.'
           : e.displayMessage;
+    }
+  }
+
+  Future<String?> requestPasswordReset(String email) =>
+      _passwordReset(() => repository.requestPasswordReset(email));
+
+  Future<({String? token, String? error})> verifyResetCode(
+      String email, String code) async {
+    String? token;
+    final error = await _passwordReset(() async {
+      token = await repository.verifyResetCode(email, code);
+    });
+    return (token: token, error: error);
+  }
+
+  Future<String?> resetPassword(String resetToken, String next) =>
+      _passwordReset(() => repository.resetPassword(resetToken, next));
+
+  Future<String?> _passwordReset(Future<void> Function() action) async {
+    try {
+      await action();
+      return null;
+    } on ApiException catch (e) {
+      return e.isNetworkError
+          ? 'Cannot reach the server. Check your connection and try again.'
+          : e.displayMessage;
+    } catch (_) {
+      return 'Something went wrong. Please try again.';
     }
   }
 

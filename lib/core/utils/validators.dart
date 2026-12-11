@@ -2,7 +2,7 @@ class Validators {
   Validators._();
 
   static final RegExp _email = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
-  static final RegExp _phone = RegExp(r'^\+?[0-9 ()-]{7,20}$');
+  static final RegExp _phone = RegExp(r'^(?=(?:\D*\d){7})\+?[0-9 ()-]{7,20}$');
 
   static String? required(String? value, [String label = 'This field']) {
     if (value == null || value.trim().isEmpty) return '$label is required';
@@ -46,6 +46,9 @@ class Validators {
     if (value != null && value.trim().length > max) return '$label must be at most $max characters';
     return null;
   }
+
+  static String? requiredPhone(String? value) =>
+      required(value, 'Mobile number') ?? phone(value);
 
   static String? phone(String? value) {
     final v = value?.trim() ?? '';

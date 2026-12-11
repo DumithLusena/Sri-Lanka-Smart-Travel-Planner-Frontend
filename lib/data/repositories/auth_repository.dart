@@ -29,12 +29,14 @@ class AuthRepository {
   Future<void> register(
     String fullName,
     String email,
+    String phone,
     String password, {
     File? avatar,
   }) async {
     await api.register(
       fullName: fullName.trim(),
       email: email.trim(),
+      phone: phone.trim(),
       password: password,
       avatarPath: avatar?.path,
     );
@@ -82,6 +84,15 @@ class AuthRepository {
 
   Future<void> changePassword(String current, String next) =>
       api.changePassword(currentPassword: current, newPassword: next);
+
+  Future<void> requestPasswordReset(String email) =>
+      api.forgotPassword(email.trim());
+
+  Future<String> verifyResetCode(String email, String code) =>
+      api.verifyResetCode(email: email.trim(), code: code);
+
+  Future<void> resetPassword(String resetToken, String newPassword) =>
+      api.resetPassword(resetToken: resetToken, newPassword: newPassword);
 
   Future<void> logout() async {
     await tokens.clear();

@@ -30,6 +30,7 @@ class _FakeAuthRepository implements AuthRepository {
   Future<void> register(
     String fullName,
     String email,
+    String phone,
     String password, {
     File? avatar,
   }) async {}
@@ -188,7 +189,8 @@ void main() {
 
     await fixture.auth.continueAsGuest();
     expect(
-      await fixture.auth.register('Test User', 'test@example.com', 'password'),
+      await fixture.auth.register(
+          'Test User', 'test@example.com', '0771234567', 'password'),
       isTrue,
     );
     expect(fixture.auth.status, AuthStatus.authenticated);

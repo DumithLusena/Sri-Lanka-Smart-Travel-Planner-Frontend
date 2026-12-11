@@ -48,6 +48,9 @@ void main() {
       expect(Validators.phone(''), isNull);
       expect(Validators.phone('+94 77 123 4567'), isNull);
       expect(Validators.phone('call me'), isNotNull);
+      expect(Validators.phone('-------'), isNotNull);
+      expect(Validators.requiredPhone(' '), 'Mobile number is required');
+      expect(Validators.requiredPhone('0771234567'), isNull);
       expect(Validators.url('http://10.0.2.2:3000/api'), isNull);
       expect(Validators.url('ftp://x'), isNotNull);
       expect(Validators.travellers('0'), isNotNull);
