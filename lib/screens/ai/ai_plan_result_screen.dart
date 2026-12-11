@@ -234,24 +234,41 @@ class _AiPlanResultScreenState extends State<AiPlanResultScreen> {
           child: Row(
             children: [
               Expanded(
+                flex: 2,
                 child: OutlinedButton.icon(
                   onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
                   icon: const Icon(Icons.tune),
-                  label: const Text('Adjust'),
+                  label: const Text(
+                    'Adjust',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.fade,
+                  ),
                 ),
               ),
               const SizedBox(width: Spacing.md),
               Expanded(
-                flex: 2,
+                flex: 3,
                 child: FilledButton.icon(
                   onPressed: _saving ? null : _save,
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
                   icon: _saving
                       ? const SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.bookmark_add_outlined),
-                  label: const Text('Save to trip'),
+                  label: const Text(
+                    'Save to trip',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.fade,
+                  ),
                 ),
               ),
             ],
