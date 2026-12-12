@@ -53,7 +53,7 @@ class OfflineIndicator extends StatelessWidget {
                   onTap: onTap,
                   child: Padding(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     child: Row(
                       children: [
                         Icon(icon, size: 16, color: fg),

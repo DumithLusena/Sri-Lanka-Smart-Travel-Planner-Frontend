@@ -223,7 +223,7 @@ class _OfflineDataScreenState extends State<OfflineDataScreen> {
                     'Edits you make offline will wait here and upload automatically when you reconnect.',
               )
             else ...[
-              for (final op in _queue)
+              for (final op in _queue) ...[
                 Card(
                   child: ListTile(
                     leading: Icon(_actionIcon(op.action)),
@@ -254,7 +254,8 @@ class _OfflineDataScreenState extends State<OfflineDataScreen> {
                             : const Icon(Icons.schedule),
                   ),
                 ),
-              const SizedBox(height: Spacing.md),
+                const SizedBox(height: Spacing.sm),
+              ],
               TextButton.icon(
                 style: TextButton.styleFrom(
                     foregroundColor: theme.colorScheme.error),

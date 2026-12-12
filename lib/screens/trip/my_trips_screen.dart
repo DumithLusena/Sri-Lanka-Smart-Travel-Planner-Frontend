@@ -31,6 +31,10 @@ class MyTripsScreen extends StatelessWidget {
             ),
           ],
           bottom: TabBar(
+            labelStyle:
+                Theme.of(context).textTheme.titleSmall?.copyWith(fontSize: 13),
+            unselectedLabelStyle:
+                Theme.of(context).textTheme.titleSmall?.copyWith(fontSize: 13),
             tabs: [
               Tab(
                   text:
